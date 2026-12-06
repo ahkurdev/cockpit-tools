@@ -48,6 +48,8 @@ pub(super) fn get(model: &str) -> Option<&'static Model> {
         })
         .models;
     let model = model.split('[').next().unwrap_or(model);
+    let model = model.rsplit('/').next().unwrap_or(model);
+    let model: &str = if model.contains("fable5") { &model.replace("fable5", "fable-5") } else { model };
     let dated = |id: &str, base: &str| {
         id.strip_prefix(base)
             .and_then(|tail| tail.strip_prefix('-'))

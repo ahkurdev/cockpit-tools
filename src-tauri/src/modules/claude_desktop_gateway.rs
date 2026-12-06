@@ -50,7 +50,8 @@ static GATEWAY_RUNTIMES: LazyLock<Mutex<HashMap<String, GatewayRuntime>>> =
 
 pub fn is_claude_desktop_model(model: &str) -> bool {
     let normalized = model.trim().to_ascii_lowercase();
-    normalized.starts_with("claude-") || normalized.starts_with("anthropic/claude-")
+    let tail = normalized.rsplit('/').next().unwrap_or(&normalized);
+    tail.starts_with("claude-") || normalized.starts_with("anthropic/claude-")
 }
 
 pub fn normalize_auth_scheme(value: Option<&str>) -> String {

@@ -1671,11 +1671,14 @@ export function ClaudeAccountsPage({ subPlatform = 'desktop' }: ClaudeAccountsPa
       setDesktopGatewayModelsMessage(t('claude.desktopGateway.modelsLoaded', '已获取 {{count}} 个模型，可按需修改。', {
         count: models.length,
       }));
-    } catch {
+    } catch (err) {
       if (desktopGatewayModelsFetchRequestRef.current !== requestId) {
         return;
       }
       applyFallbackMappings();
+      setDesktopGatewayModelsError(
+        `加载模型失败: ${err instanceof Error ? err.message : String(err)}`,
+      );
     } finally {
       if (desktopGatewayModelsFetchRequestRef.current === requestId) {
         setDesktopGatewayModelsLoading(false);

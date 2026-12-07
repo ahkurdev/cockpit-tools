@@ -501,7 +501,8 @@ function parseClaudeDesktopGatewayModels(value: string): string[] {
 
 function isClaudeDesktopGatewayRouteModel(value: string): boolean {
   const model = value.trim().toLowerCase();
-  return model.startsWith('claude-') || model.startsWith('anthropic/claude-');
+  const tail = model.slice(model.lastIndexOf('/') + 1);
+  return tail.startsWith('claude-') || model.startsWith('anthropic/claude-');
 }
 
 function getNextClaudeDesktopGatewaySafeModel(usedModels: Iterable<string>): string {
@@ -528,9 +529,20 @@ function normalizeClaudeDesktopGatewayMode(
   return value === 'local_mapping' ? 'local_mapping' : 'direct';
 }
 
+function is1mGatewayContext(
+  contextById: ReadonlyMap<string, number> | undefined,
+  ...models: string[]
+): boolean {
+  if (!contextById || contextById.size === 0) return false;
+  return models.some(
+    (model) => (contextById.get(model.trim().toLowerCase()) ?? 0) >= 1_000_000,
+  );
+}
+
 function buildClaudeDesktopGatewayMappings(
   desktopModels: string[],
   upstreamModels: string[],
+  contextById?: ReadonlyMap<string, number>,
 ): ClaudeDesktopGatewayModelMapping[] {
   const normalizedDesktopModels = desktopModels.map((model) => model.trim()).filter(Boolean);
   const normalizedUpstreamModels = upstreamModels.map((model) => model.trim()).filter(Boolean);
@@ -549,15 +561,24 @@ function buildClaudeDesktopGatewayMappings(
         desktopModel,
         upstreamModel,
         labelOverride: upstreamModel,
+        ...(is1mGatewayContext(contextById, upstreamModel, preferredModel)
+          ? { supports1m: true }
+          : {}),
       };
     });
   }
   return normalizedDesktopModels
     .filter(Boolean)
-    .map((desktopModel, index) => ({
-      desktopModel,
-      upstreamModel: upstreamModels[index]?.trim() || '',
-    }));
+    .map((desktopModel, index) => {
+      const upstreamModel = upstreamModels[index]?.trim() || '';
+      return {
+        desktopModel,
+        upstreamModel,
+        ...(is1mGatewayContext(contextById, upstreamModel, desktopModel)
+          ? { supports1m: true }
+          : {}),
+      };
+    });
 }
 
 function normalizeClaudeDesktopGatewayMappings(
@@ -1626,18 +1647,25 @@ export function ClaudeAccountsPage({ subPlatform = 'desktop' }: ClaudeAccountsPa
         applyFallbackMappings();
         return;
       }
+      const contextById = new Map<string, number>();
+      result.models.forEach((model) => {
+        const context = model.contextLength;
+        if (typeof context === 'number' && Number.isFinite(context)) {
+          contextById.set(model.id.trim().toLowerCase(), context);
+        }
+      });
       const claudeModels = models.filter(isClaudeDesktopGatewayRouteModel);
       if (claudeModels.length > 0) {
         setDesktopGatewayConnectionMode('direct');
         setDesktopGatewayModelsInput(claudeModels.join('\n'));
         setDesktopGatewayUpstreamModels(models);
-        setDesktopGatewayModelMappings(buildClaudeDesktopGatewayMappings(claudeModels, []));
+        setDesktopGatewayModelMappings(buildClaudeDesktopGatewayMappings(claudeModels, [], contextById));
         setDesktopGatewayMappingsExpanded(false);
       } else {
         setDesktopGatewayConnectionMode('local_mapping');
         setDesktopGatewayUpstreamModels(models);
         setDesktopGatewayModelsInput(DEFAULT_CLAUDE_DESKTOP_GATEWAY_MODELS.join('\n'));
-        setDesktopGatewayModelMappings(buildClaudeDesktopGatewayMappings(DEFAULT_CLAUDE_DESKTOP_GATEWAY_MODELS, models));
+        setDesktopGatewayModelMappings(buildClaudeDesktopGatewayMappings(DEFAULT_CLAUDE_DESKTOP_GATEWAY_MODELS, models, contextById));
         setDesktopGatewayMappingsExpanded(false);
       }
       setDesktopGatewayModelsMessage(t('claude.desktopGateway.modelsLoaded', '已获取 {{count}} 个模型，可按需修改。', {

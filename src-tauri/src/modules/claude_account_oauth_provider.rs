@@ -125,6 +125,14 @@ fn parse_desktop_gateway_models(body: &Value) -> Vec<ClaudeDesktopGatewayModel> 
                             .map(str::trim)
                             .filter(|value| !value.is_empty())
                             .map(str::to_string),
+                        context_length: item
+                            .get("context_length")
+                            .and_then(Value::as_u64)
+                            .or_else(|| {
+                                item.get("capabilities")
+                                    .and_then(|caps| caps.get("contextWindow"))
+                                    .and_then(Value::as_u64)
+                            }),
                     })
                 })
                 .collect()

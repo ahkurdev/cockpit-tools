@@ -107,6 +107,7 @@ export interface ClaudeDesktopLoginProgressPayload {
 export interface ClaudeDesktopGatewayModel {
   id: string;
   displayName?: string | null;
+  contextLength?: number | null;
 }
 
 export type ClaudeDesktopGatewayConnectionMode = 'direct' | 'local_mapping';
